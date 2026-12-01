@@ -125,6 +125,29 @@ public class Authorization_Controller {
 			
 		return gateway.FowordRequest(sessionId, proxyRequest,request);
 	}
+
+	@PostMapping(value="/gateway/multipart-proxy",
+			consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+	)
+	public ResponseEntity<Map<String, Object>> multipartProxy(
+			@CookieValue(value = "SID", required = false) String sessionId,
+			@RequestHeader("X-Proxy-Service") String service,
+			@RequestHeader("X-Proxy-Endpoint") String endpoint,
+			@RequestHeader("X-Proxy-Method") String method,
+			@RequestPart("data") MultipartFile data,
+			@RequestPart("profileImage") MultipartFile profileImage,
+			HttpServletRequest request) {
+		ProxyRequest proxyRequest = new ProxyRequest();
+		proxyRequest.setService(service);
+		proxyRequest.setEndpoint(endpoint);
+		proxyRequest.setMethod(method);
+        logger.info("data :" + data);
+        logger.info("profileImage :" + profileImage);
+		return gateway.forwardMultipartRequest(
+				sessionId, proxyRequest, data, profileImage, request);
+	}
+	
+
 	
 	@GetMapping("/acccheck")
 	public ResponseEntity<Map<String , Object>> accesscheck(HttpServletRequest request){

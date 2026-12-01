@@ -1,7 +1,8 @@
 package com.pets.platform.exception;
 
 import org.apache.ibatis.javassist.NotFoundException;
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -11,11 +12,15 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+	
+	private Logger logger = LoggerFactory.getLogger(this.getClass());
 
     @ExceptionHandler(CustomException.class)
     public ResponseEntity<ErrorResponse> handleCustomException(CustomException ex) {
@@ -55,6 +60,7 @@ public class GlobalExceptionHandler {
     
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException ex) {
+    	logger.info("test");
         ErrorResponse error = new ErrorResponse(
             415,
             "E0014",  // 너가 지정한 에러 코드 체계에 따라
@@ -63,9 +69,40 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body(error);
     }
 
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ErrorResponse> handleMissingRequestPart(MissingServletRequestPartException ex) {
+        ErrorResponse error = new ErrorResponse(
+            400,
+            "E0015",
+            "필수 multipart 파트가 누락되었습니다: " + ex.getRequestPartName()
+        );
+        return ResponseEntity.badRequest().body(error);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex) {
+        ErrorResponse error = new ErrorResponse(
+            413,
+            "E0016",
+            "업로드 가능한 파일 크기를 초과했습니다."
+        );
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(error);
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ErrorResponse> handleMultipartException(MultipartException ex) {
+        ErrorResponse error = new ErrorResponse(
+            400,
+            "E0017",
+            "multipart/form-data 요청 형식이 올바르지 않습니다."
+        );
+        return ResponseEntity.badRequest().body(error);
+    }
+
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleOtherException(Exception ex) {
+        logger.error("Unhandled request exception", ex);
         ErrorCode ec = ErrorCode.INTERNAL_SERVER_ERROR;
 
         ErrorResponse response = new ErrorResponse(

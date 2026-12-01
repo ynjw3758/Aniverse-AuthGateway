@@ -303,19 +303,7 @@ public class Gateway_Services {
     	            }
     	        }
     	    }
-    	    /*
-    	     * Object bodyObj = proxyRequest.getBody();
-    	    if (bodyObj instanceof Map<?, ?> map) {
-    	        for (Map.Entry<?, ?> e : map.entrySet()) {
-    	            String key = String.valueOf(e.getKey());
-    	            Object val = e.getValue();
-    	            if (val != null) {
-    	                builder.queryParam(key, val);
-    	            }
-    	        }
-    	    }
-*/
-    	    fullUrl = builder.build(true).toUriString();
+    	    fullUrl = builder.build().encode().toUriString();
     	    logger.info("fullurl :" + fullUrl);
     	    entity = new HttpEntity<>(headers);
     	    
@@ -377,8 +365,71 @@ public class Gateway_Services {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Response);
         }
     	
-    	return ResponseEntity.status(HttpStatus.OK).body(Response);
-    	
+	return ResponseEntity.status(HttpStatus.OK).body(Response);
+	    	
+	    }
+
+    public ResponseEntity<Map<String, Object>> forwardMultipartRequest(
+            String sessionId, ProxyRequest proxyRequest,
+            MultipartFile data, MultipartFile profileImage, HttpServletRequest request) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            Map<String, Object> authInfo = auth.validateSession(sessionId);
+            logger.info("검증 성공");
+            String userId = String.valueOf(authInfo.get("userId"));
+            String fullUrl = urlmapping.getUrl(proxyRequest.getService()) + proxyRequest.getEndpoint();
+            HttpMethod method = HttpMethod.valueOf(proxyRequest.getMethod().toUpperCase());
+            MultiValueMap<String, Object> multipartBody = new LinkedMultiValueMap<>();
+
+            HttpHeaders dataHeaders = new HttpHeaders();
+            dataHeaders.setContentType(MediaType.APPLICATION_JSON);
+            Resource dataResource = new MultipartInputStreamFileResource(
+                    data.getInputStream(), data.getOriginalFilename(), data.getSize());
+            multipartBody.add("data", new HttpEntity<>(dataResource, dataHeaders));
+
+            HttpHeaders imageHeaders = new HttpHeaders();
+            if (profileImage.getContentType() != null) {
+                imageHeaders.setContentType(MediaType.parseMediaType(profileImage.getContentType()));
+            }
+            Resource imageResource = new MultipartInputStreamFileResource(
+                    profileImage.getInputStream(), profileImage.getOriginalFilename(), profileImage.getSize());
+            multipartBody.add("profileImage", new HttpEntity<>(imageResource, imageHeaders));
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+            headers.set("X-User-Id", userId);
+            ResponseEntity<String> result = restTemplate.exchange(
+                    fullUrl, method, new HttpEntity<>(multipartBody, headers), String.class);
+
+            String body = result.getBody();
+            logger.info("요청 결과 :" , body);
+            response.put("code", result.getStatusCodeValue());
+            response.put("msg", "요청 완료");
+            if (body == null || body.isBlank()) {
+                response.put("data", null);
+            } else if (body.trim().startsWith("[")) {
+                response.put("data", new ObjectMapper().readValue(
+                        body, new TypeReference<List<Map<String, Object>>>() {}));
+            } else if (body.trim().startsWith("{")) {
+                Map<String, Object> parsedBody = new ObjectMapper().readValue(
+                        body, new TypeReference<Map<String, Object>>() {});
+                response.put("succode", parsedBody.get("succode"));
+                response.put("data", parsedBody.get("data"));
+            } else {
+                throw new IllegalStateException("지원하지 않는 JSON 형식");
+            }
+            return ResponseEntity.status(result.getStatusCode()).body(response);
+        } catch (HttpStatusCodeException e) {
+            response.put("code", e.getRawStatusCode());
+            response.put("msg", e.getResponseBodyAsString());
+            response.put("data", "null");
+            return ResponseEntity.status(e.getStatusCode()).body(response);
+        } catch (Exception e) {
+            logger.error("multipart proxy error", e);
+            response.put("code", 502);
+            response.put("error", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(response);
+        }
     }
 
 }
