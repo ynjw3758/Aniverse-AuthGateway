@@ -69,7 +69,7 @@ public class Auth_Services {
 
         // 4. access token 유효성 확인
         if (now > accessExp) {
-
+              logger.info("재발급");
             // refresh token 자체가 없으면 재발급 불가
             if (refreshTokenObj == null || refreshTokenObj.toString().isBlank()) {
                 throw new CustomException(ErrorCode.SESSION_REFRESH_TOKEN_MISSING);
@@ -110,6 +110,7 @@ public class Auth_Services {
             reissued = true;
 
         } else {
+        	logger.info("토큰 유효");
             // access token 유효하면 마지막 접근 시간만 갱신
             redis_services.updateLastAccessAt(sessionId, now);
         }
