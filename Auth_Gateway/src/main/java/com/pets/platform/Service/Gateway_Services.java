@@ -2,6 +2,8 @@ package com.pets.platform.Service;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
+import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -269,7 +271,6 @@ public class Gateway_Services {
             HttpServletRequest request){
 
 
-    	logger.info("아니 ");
     	Map<String, Object> authInfo = auth.validateSession(sessionId);
     	
         String userId = String.valueOf(authInfo.get("userId"));
@@ -277,23 +278,19 @@ public class Gateway_Services {
                 ? String.valueOf(authInfo.get("accessToken"))
                 : null;
 
-        logger.info("최종 사용자 userId : {}", userId);
-
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-User-Id", userId);
     	Map<String, Object> Response = new HashMap<>();
-    	logger.info("요청 path 및 method :" + proxyRequest.getEndpoint());
-    	logger.info("서비스 :" + proxyRequest.getService());
-    	logger.info("body :" + proxyRequest.getBody());
     	HttpEntity<?> entity = null;
 
     	
     	String baseUrl =urlmapping.getUrl(proxyRequest.getService());
     	String fullUrl = baseUrl+proxyRequest.getEndpoint();
     	HttpMethod method = HttpMethod.valueOf(proxyRequest.getMethod().toUpperCase());
-    	
+    	URI targetUri = null;
     	if(method == HttpMethod.GET) {
     		UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(fullUrl);
+    		logger.info("uri 빌드 :" + builder);
     		 Map<String, Object> params = proxyRequest.getBody();
     	    // ✅ body가 null이거나 비어 있으면 그냥 queryParam 없이 GET
     	    if (params != null && !params.isEmpty()) {
@@ -303,12 +300,13 @@ public class Gateway_Services {
     	            }
     	        }
     	    }
-    	    fullUrl = builder.build().encode().toUriString();
-    	    logger.info("fullurl :" + fullUrl);
+    	    
+    	    targetUri = builder.build().encode().toUri();
     	    entity = new HttpEntity<>(headers);
     	    
     		
     	}else {
+    		targetUri = URI.create(fullUrl);
             headers.setContentType(MediaType.APPLICATION_JSON);
             entity = new HttpEntity<>(proxyRequest.getBody(), headers);
     	}
@@ -317,7 +315,7 @@ public class Gateway_Services {
         try {
 
             ResponseEntity<String> result = restTemplate.exchange(
-                    fullUrl, method, entity, String.class);
+            		targetUri, method, entity, String.class);
         	String body = result.getBody();
         	logger.info("응답 구조 : " + body);
 
